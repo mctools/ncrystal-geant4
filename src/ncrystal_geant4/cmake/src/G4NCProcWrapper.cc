@@ -36,9 +36,14 @@ namespace G4NCrystal {
 
 NCG4::ProcWrapper::ProcWrapper(G4HadronElasticProcess * procToWrap,
     const G4String& processName)
-: G4VDiscreteProcess(processName.empty()?procToWrap->GetProcessName():processName),
+: G4VDiscreteProcess(processName.empty()?procToWrap->GetProcessName():processName,
+                     procToWrap->GetProcessType()),
   m_wrappedProc(procToWrap), m_mgr(Manager::getInstance())
 {
+  //Same type and subtype as the wrapped process (normally fHadronic and
+  //fHadronElastic), so code identifying processes by them treats the
+  //scatterings of NCrystal like those of Geant4:
+  SetProcessSubType(procToWrap->GetProcessSubType());
   if (verboseLevel>1)
     G4cout << "G4NCrystal ProcWrapper named "<<GetProcessName() << " is created"<< G4endl;
 }
