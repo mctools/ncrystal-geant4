@@ -84,19 +84,20 @@ namespace G4NCrystal {
       }
     }
 
-    removeNeutronTimeLimitIfEnabled();
-
 #ifdef G4MULTITHREADED
+    //The process is only added on the master thread, so the worker threads
+    //would end up with different processes (which Geant4 refuses):
     if (dynamic_cast<G4MTRunManager*>(G4RunManager::GetRunManager())) {
-      G4cout<<G4endl;
-      G4cout<<G4endl;
-      G4cout<<G4endl;
-      G4cout<<"G4NCrystal WARNING :: Detected usage of G4MTRunManager - but NCrystal code is not currently supporting multi-threaded mode!!"<<G4endl;
-      G4cout<<G4endl;
-      G4cout<<G4endl;
-      G4cout<<G4endl;
+      G4Exception("G4NCrystal::install","NCMultiThreaded",FatalException,
+                  "G4NCrystal::install() and G4NCrystal::installOnDemand() do not support"
+                  " multi-threaded runs (G4MTRunManager, G4TaskRunManager, or derived"
+                  " classes). Use G4NCrystal::NCrystalBiasingOperator instead, as shown in"
+                  " example_bias/ of ncrystal-geant4.");
+      return;
     }
 #endif
+
+    removeNeutronTimeLimitIfEnabled();
 
     G4ProcessManager* pmanager = G4Neutron::Neutron()->GetProcessManager();
     if (!pmanager) {

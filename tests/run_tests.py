@@ -255,6 +255,12 @@ CASES = [
       'check': lambda n, r: check( n, int( r['scattered'] ) > int( r['scattered_run1'] ) > 0,
                                    'neutrons are scattered in both runs'
                                    f' ({r["scattered_run1"]} in the first, {r["scattered"]} in total)' ) },
+    #install() does not support multi-threaded runs, and says so clearly:
+    { 'name': 'install_mt', 'args': { 'sample': AL, 'method': 'install', 'nevts': '100',
+                                      'threads': '2' },
+      'exitcode_nonzero': True,
+      'output': 'G4NCrystal::install() and G4NCrystal::installOnDemand() do not support'
+                ' multi-threaded runs' },
     { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
       'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
                                    'a NIST material has no NCrystal property' ) },
