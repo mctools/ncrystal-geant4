@@ -246,10 +246,20 @@ namespace G4NCrystal {
         ? info->getTemperature().get()*CLHEP::kelvin
         : 293.15*CLHEP::kelvin;
 
+      //State of matter as in NCrystal (when not known there, G4Material picks
+      //solid or gas based on the density):
+      G4State state = kStateUndefined;
+      switch ( info->stateOfMatter() ) {
+      case NC::Info::StateOfMatter::Solid: state = kStateSolid; break;
+      case NC::Info::StateOfMatter::Liquid: state = kStateLiquid; break;
+      case NC::Info::StateOfMatter::Gas: state = kStateGas; break;
+      case NC::Info::StateOfMatter::Unknown: break;
+      }
+
       constexpr double clhep_gpercm3 = CLHEP::gram/CLHEP::cm3;
       G4Material * mat = new G4Material( matname,
                                          info->getDensity().dbl() * clhep_gpercm3,
-                                         matBase, kStateSolid, temp, 1.0 * CLHEP::atmosphere );
+                                         matBase, state, temp, 1.0 * CLHEP::atmosphere );
 
       G4NCrystal::Manager::getInstance()->addScatterProperty(mat,std::move(scatter));
 

@@ -203,6 +203,7 @@ namespace {
     {
       result( "material_density_gcm3", std::to_string( mat->GetDensity() / ( g/cm3 ) ) );
       result( "material_temperature_K", std::to_string( mat->GetTemperature() / kelvin ) );
+      result( "material_state", std::to_string( static_cast<int>( mat->GetState() ) ) );
       result( "material_ncrystal_property",
               G4NCrystal::hasNCrystalScatterProperty( mat ) ? "1" : "0" );
       for ( std::size_t i = 0; i < mat->GetNumberOfElements(); ++i )

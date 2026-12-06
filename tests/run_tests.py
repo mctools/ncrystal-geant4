@@ -65,10 +65,13 @@ def check( case, ok, what ):
         failures.append( f'{case}: {what}' )
 
 def mass_fractions( cfg ):
-    comp = [ ( f * a.averageMassAMU(), a.displayLabel() )
-             for f, a in NC.createInfo( cfg ).composition ]
-    tot = sum( m for m, _ in comp )
-    return { lbl: m / tot for m, lbl in comp }
+    #Per element (by element name, which is also the name of the Geant4
+    #element, for instance "H" for deuterium):
+    fractions = {}
+    for f, a in NC.createInfo( cfg ).composition:
+        fractions[ a.elementName() ] = fractions.get( a.elementName(), 0.0 ) + f * a.averageMassAMU()
+    tot = sum( fractions.values() )
+    return { name: m / tot for name, m in fractions.items() }
 
 def rotation_matrix( axis, degrees ):
     n = np.asarray( axis, dtype = float )
@@ -104,12 +107,19 @@ def near( hist, angle ):
     #The fraction of the histogram within one degree of the angle:
     return sum( hist[ int( angle ) - 1 : int( angle ) + 1 ] )
 
-def check_material( name, res, cfg, temperature ):
+#G4State values (kStateUndefined, kStateSolid, kStateLiquid, kStateGas):
+G4STATES = { 'Solid': 1, 'Liquid': 2, 'Gas': 3 }
+
+def check_material( name, res, cfg ):
     info = NC.createInfo( cfg )
+    temperature = info.getTemperature() if info.hasTemperature() else 293.15
     check( name, abs( float( res['material_density_gcm3'] ) - info.density ) < 1e-5,
            f'density {res["material_density_gcm3"]} g/cm3 (NCrystal: {info.density:.6f})' )
     check( name, abs( float( res['material_temperature_K'] ) - temperature ) < 1e-6,
            f'temperature {res["material_temperature_K"]} K' )
+    state = info.stateOfMatter().name
+    check( name, int( res['material_state'] ) == G4STATES.get( state, -1 ),
+           f'state of matter {res["material_state"]} (NCrystal: {state})' )
     check( name, res['material_ncrystal_property'] == '1', 'has the NCrystal property' )
     for lbl, frac in mass_fractions( cfg ).items():
         got = float( res.get( f'material_massfraction_{lbl}', 'nan' ) )
@@ -207,9 +217,14 @@ def run_cli( name, rundir, app ):
 CASES = [
     { 'name': 'cli', 'run': run_cli },
     { 'name': 'material_al', 'args': { 'sample': AL, 'method': 'none', 'nevts': '0' },
-      'check': lambda n, r: check_material( n, r, AL, 350.0 ) },
+      'check': lambda n, r: check_material( n, r, AL ) },
     { 'name': 'material_al2o3', 'args': { 'sample': AL2O3, 'method': 'none', 'nevts': '0' },
-      'check': lambda n, r: check_material( n, r, AL2O3, 293.15 ) },
+      'check': lambda n, r: check_material( n, r, AL2O3 ) },
+    *[ { 'name': f'material_{label}', 'args': { 'sample': cfg, 'method': 'none', 'nevts': '0' },
+         'check': lambda n, r, cfg = cfg: check_material( n, r, cfg ) }
+       for label, cfg in ( ( 'liquid', 'LiquidHeavyWaterD2O_T293.6K.ncmat' ),
+                           ( 'gas', 'gasmix::He/1bar' ),
+                           ( 'amorphous', 'Polyethylene_CH2.ncmat' ) ) ],
     { 'name': 'install', 'args': { 'sample': AL, 'method': 'install', 'nevts': '0' },
       'check': check_wrapped },
     { 'name': 'installondemand', 'args': { 'sample': AL, 'method': 'installondemand', 'nevts': '0' },
