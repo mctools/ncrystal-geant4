@@ -38,6 +38,9 @@
 //                   cfg-string, put it in the sample, and run again (the
 //                   results are then from both runs, and scattered_run1 gives
 //                   the number of scattered neutrons in the first run).
+//   customelastic=1 Replace the hadron elastic physics of the physics list
+//                   with one where the process for neutrons has another name
+//                   (NCrystal must find it by its subtype, not its name).
 //   keeptimelimit=1 Keep the time limit for neutrons of the physics list
 //                   (with G4NCrystal::enableNeutronTimeLimitRemoval(false)).
 //   threads=N       0 for a sequential run manager (default), otherwise a
@@ -51,7 +54,12 @@
 
 #include "G4NCrystal/G4NCrystal.hh"
 #include "G4Box.hh"
+#include "G4BuilderType.hh"
 #include "G4GenericBiasingPhysics.hh"
+#include "G4HadronElastic.hh"
+#include "G4HadronElasticProcess.hh"
+#include "G4NeutronElasticXS.hh"
+#include "G4VPhysicsConstructor.hh"
 #include "G4LogicalVolumeStore.hh"
 #include "G4HadronicProcess.hh"
 #include "G4Material.hh"
@@ -224,6 +232,24 @@ namespace {
     void Build() const override { SetUserAction( new Gun ); }
   };
 
+  //Hadron elastic physics for neutrons only, with a process called
+  //"myElasticProcess" (rather than "hadElastic"):
+  class CustomElasticPhysics final : public G4VPhysicsConstructor {
+  public:
+    CustomElasticPhysics() : G4VPhysicsConstructor( "customElastic" )
+    {
+      SetPhysicsType( bHadronElastic );
+    }
+    void ConstructParticle() override {}
+    void ConstructProcess() override
+    {
+      auto process = new G4HadronElasticProcess( "myElasticProcess" );
+      process->AddDataSet( new G4NeutronElasticXS );
+      process->RegisterMe( new G4HadronElastic );
+      G4Neutron::Neutron()->GetProcessManager()->AddDiscreteProcess( process );
+    }
+  };
+
   void reportNeutronProcesses()
   {
     auto pm = G4Neutron::Neutron()->GetProcessManager();
@@ -269,6 +295,8 @@ int main( int argc, char** argv )
   G4VModularPhysicsList* physics = G4PhysListFactory().GetReferencePhysList( arg( "physlist", "QGSP_BIC_HP" ) );
   if ( arg( "keeptimelimit", "0" ) == "1" )
     G4NCrystal::enableNeutronTimeLimitRemoval( false );
+  if ( arg( "customelastic", "0" ) == "1" )
+    physics->ReplacePhysics( new CustomElasticPhysics );
   if ( method == "bias" ) {
     auto biasing = new G4GenericBiasingPhysics;
     biasing->Bias( "neutron" );

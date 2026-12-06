@@ -14,8 +14,9 @@ namespace G4NCrystal {
     // to provide scattering physics.
     //
     // In the case of low-energy neutrons and materials with NCrystal
-    // properties, this biases the "hadElastic" process (from the ".._HP"
-    // physics lists).
+    // properties, this biases the hadron elastic process (the hadronic process
+    // with subtype fHadronElastic, called "hadElastic" in Geant4's physics
+    // lists).
 
   public:
     NCrystalBiasingOperator();

@@ -7,7 +7,8 @@
 #include "G4Neutron.hh"
 #include "G4NistManager.hh"
 #include "G4SystemOfUnits.hh"
-#include "G4HadronElasticProcess.hh"
+#include "G4HadronicProcess.hh"
+#include "G4HadronicProcessType.hh"
 #include "G4NeutronKiller.hh"
 #include "G4RegionStore.hh"
 #include "G4Region.hh"
@@ -107,17 +108,19 @@ namespace G4NCrystal {
     }
 
     const G4ProcessVector* pl = pmanager->GetProcessList();
-    G4HadronElasticProcess* pHadElastic(0);
+    //The hadron elastic process, found like Geant4 does it (since Geant4 11.3,
+    //all reference physics lists create it with this subtype):
+    G4HadronicProcess* pHadElastic(nullptr);
 
     auto nprocs = pl->size();
     for ( decltype(nprocs) i = 0; i < nprocs; ++i ) {
       if (!pmanager->GetProcessActivation(i))
         continue;
-      G4HadronElasticProcess* pHadElasticTest = dynamic_cast<G4HadronElasticProcess*>((*pl)[i]);
-      if (pHadElasticTest) {
+      G4HadronicProcess* pHadElasticTest = dynamic_cast<G4HadronicProcess*>((*pl)[i]);
+      if (pHadElasticTest && pHadElasticTest->GetProcessSubType() == fHadronElastic) {
         if (pHadElastic) {
           G4Exception("G4NCrystal::doInstall","Error",FatalException,
-                      "More than one process derived from G4HadronElasticProcess"
+                      "More than one hadronic process with subtype fHadronElastic"
                       " found in active process list for Neutrons");
         } else {
           pHadElastic = pHadElasticTest;
@@ -126,7 +129,7 @@ namespace G4NCrystal {
     }
     if (!pHadElastic) {
       G4Exception("G4NCrystal::doInstall","Error",FatalException,
-                  "No process derived from G4HadronElasticProcess found in active process list for Neutrons");
+                  "No hadronic process with subtype fHadronElastic found in active process list for Neutrons");
     } else {
       G4cout<<"G4NCrystal :: Wrapping and replacing existing "<<
         pHadElastic->GetProcessName()<<" process for neutrons"<<G4endl;

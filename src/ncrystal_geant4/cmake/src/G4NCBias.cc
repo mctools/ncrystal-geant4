@@ -14,6 +14,7 @@
 #include "G4NavigationHistory.hh"
 #include "G4BOptnChangeCrossSection.hh"
 #include "G4BiasingProcessInterface.hh"
+#include "G4HadronicProcessType.hh"
 
 namespace NC = NCrystal;
 namespace NCG4 = G4NCrystal;
@@ -292,7 +293,8 @@ bool NCG4::NCrystalBiasingOperator::applies( const G4Track* trk,
   return ( fNCrystalProcess
            && bpi
            && bpi->GetWrappedProcess()
-           && bpi->GetWrappedProcess()->GetProcessName() == "hadElastic"
+           && bpi->GetWrappedProcess()->GetProcessType() == fHadronic
+           && bpi->GetWrappedProcess()->GetProcessSubType() == fHadronElastic
            && ! fNCrystalProcess->passThrough( *trk ) );
 }
 

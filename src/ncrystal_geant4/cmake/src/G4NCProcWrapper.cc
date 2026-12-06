@@ -7,7 +7,7 @@
 #include "G4VParticleChange.hh"
 #include "G4Material.hh"
 #include "G4SystemOfUnits.hh"
-#include "G4HadronElasticProcess.hh"
+#include "G4HadronicProcess.hh"
 #include "G4ParticleChange.hh"
 #include "G4VTouchable.hh"
 #include "G4NavigationHistory.hh"
@@ -34,7 +34,7 @@ namespace G4NCrystal {
   }
 }
 
-NCG4::ProcWrapper::ProcWrapper(G4HadronElasticProcess * procToWrap,
+NCG4::ProcWrapper::ProcWrapper(G4HadronicProcess * procToWrap,
     const G4String& processName)
 : G4VDiscreteProcess(processName.empty()?procToWrap->GetProcessName():processName,
                      procToWrap->GetProcessType()),

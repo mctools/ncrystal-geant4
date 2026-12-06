@@ -12,7 +12,8 @@ namespace G4NCrystal {
   // alternative to the usual approach of hard-coded physics lists):          //
   //                                                                          //
   // NB: For this to work, your physics list must have installed exactly one  //
-  //    active process derived from G4HadronElasticProcess for neutrons.      //
+  //    active hadronic process with subtype fHadronElastic for neutrons, as  //
+  //    all reference physics lists do.                                       //
   //    This does not work in multi-threaded runs, for which there is         //
   //    NCrystalBiasingOperator instead (see G4NCBias.hh).                    //
   //                                                                          //

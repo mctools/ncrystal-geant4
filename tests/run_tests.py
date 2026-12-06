@@ -261,6 +261,15 @@ CASES = [
       'exitcode_nonzero': True,
       'output': 'G4NCrystal::install() and G4NCrystal::installOnDemand() do not support'
                 ' multi-threaded runs' },
+    #NCrystal finds the hadron elastic process by its subtype, not its name:
+    *[ { 'name': f'scatter_{method}_custom_elastic_process',
+         'args': { 'sample': AL, 'method': method, 'nevts': '50000', 'customelastic': '1' },
+         'check': lambda n, r: ( check( n, any( p.startswith( 'myElasticProcess ' )
+                                                or '(myElasticProcess)' in p
+                                                for p in r['process'] ),
+                                        'the elastic process is called myElasticProcess' ),
+                                 check_scattering( n, r, AL, True ) ) }
+       for method in ( 'install', 'bias' ) ],
     { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
       'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
                                    'a NIST material has no NCrystal property' ) },
