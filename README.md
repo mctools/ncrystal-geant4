@@ -15,7 +15,7 @@ multi-threaded Geant4!!).
 
 To use the NCrystal-Geant4 bindings, one must:
 
-1. Install NCrystal and Geant4. Although it is possible to build both projects
+1. Install NCrystal (4.4.6 or later) and Geant4 (11.3 or later). Although it is possible to build both projects
    manually, it should be noted that both are available on conda-forge. If not
    using conda, note that NCrystal is also available on PyPI, so assuming
    Geant4 has already been installed in another manner, it might be possible to

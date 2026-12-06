@@ -1,7 +1,8 @@
 [project]
 name = "ncrystal-geant4"
 version = "0.1.0"
-dependencies = [ "ncrystal>=4.1.4" ]
+dependencies = [ "ncrystal>=4.4.6" ]
+requires-python = ">=3.10"
 readme = "README.md"
 license = {file = "LICENSE"}
 description = "Bindings supporting NCrystal usage in Geant4."

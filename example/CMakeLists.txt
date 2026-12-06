@@ -27,7 +27,7 @@ project( MyGeant4Project VERSION 0.0.1 LANGUAGES CXX )
 #ncrystal-geant4 command for where to find the NCrystalGeant4 configuration
 #files.
 
-find_package( Geant4 11.1.0 REQUIRED )
+find_package( Geant4 11.3.0 REQUIRED )
 
 if( NOT DEFINED NCrystalGeant4_DIR )
   #Be sure to pick up location when NCrystalGeant4 was installed via "pip

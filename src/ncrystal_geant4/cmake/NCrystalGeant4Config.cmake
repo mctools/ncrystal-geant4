@@ -28,7 +28,7 @@ if( NOT TARGET NCrystal::NCrystal )
       OUTPUT_STRIP_TRAILING_WHITESPACE
     )
   endif()
-  find_dependency( NCrystal 4.1.4 REQUIRED )
+  find_dependency( NCrystal 4.4.6 REQUIRED )
 endif()
 
 if ( NOT Geant4_LIBRARIES )
