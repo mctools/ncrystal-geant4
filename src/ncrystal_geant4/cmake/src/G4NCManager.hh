@@ -4,6 +4,7 @@
 #include "G4Material.hh"
 #include "G4Version.hh"
 #include "G4MaterialPropertiesTable.hh"
+#include "G4SystemOfUnits.hh"
 #include "NCrystal/interfaces/NCProcImpl.hh"
 
 #include <map>
@@ -13,6 +14,9 @@
 //G4Materials, via entries in the G4MaterialPropertiesTable's on the materials.
 
 class G4Material;
+class G4Track;
+class G4Step;
+class G4ParticleChange;
 
 namespace G4NCrystal {
 
@@ -66,6 +70,19 @@ namespace G4NCrystal {
     unsigned lookupScatterPropertyIndex(const G4Material*) const;
 
   };
+
+  //NCrystal provides the scattering of neutrons below this energy (above it,
+  //the hadron elastic process of the physics list does):
+  constexpr double ncrystalMaxEkin = 5.0 * CLHEP::eV;
+
+  //The mean free path of the track for scattering in NCrystal, and the sampling
+  //of a scattering into the particle change. The first argument comes from
+  //Manager::getScatterPropertyWithThreadSafeCache for the material of the
+  //track, and must not be empty. Errors are reported with the origin:
+  G4double ncrystalMeanFreePath( const Manager::ProcAndCache&, const G4Track&,
+                                 const char* origin );
+  void ncrystalScatter( const Manager::ProcAndCache&, const G4Track&, const G4Step&,
+                        G4ParticleChange&, const char* origin );
 
   ///////////////////////////////////////////////
   // Inline for fast access during event loop: //

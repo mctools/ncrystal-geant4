@@ -2,6 +2,13 @@
 #include "G4NCManager.hh"
 #include "G4Material.hh"
 #include "Randomize.hh"
+#include "G4Track.hh"
+#include "G4Step.hh"
+#include "G4StepPoint.hh"
+#include "G4ParticleChange.hh"
+#include "G4VTouchable.hh"
+#include "G4NavigationHistory.hh"
+#include "NCrystal/interfaces/NCRNG.hh"
 #include "globals.hh"
 #include <sstream>
 #include <iomanip>
@@ -29,6 +36,25 @@ namespace G4NCrystal {
     {
       static NCG4MgrDB db;
       return db;
+    }
+
+    //Random numbers from Geant4 for NCrystal. Since G4Random::getTheEngine()
+    //returns the engine of the current thread, this is MT-safe when created
+    //just before use:
+    class RNG_G4Wrapper : public NC::RNGStream {
+      CLHEP::HepRandomEngine * m_engine;
+    public:
+      constexpr RNG_G4Wrapper(CLHEP::HepRandomEngine * e) noexcept : m_engine(e) {}
+    protected:
+      double actualGenerate() override { return m_engine->flat(); }
+    };
+
+    //The direction of the track in the frame of the volume of its pre-step
+    //point (for oriented materials like single crystals):
+    G4ThreeVector localDirection( const G4Track& trk, const G4ThreeVector& globaldir )
+    {
+      return trk.GetStep()->GetPreStepPoint()->GetTouchable()->GetHistory()
+        ->GetTopTransform().TransformAxis( globaldir );
     }
 
   }
@@ -111,6 +137,76 @@ void NCG4::Manager::addScatterProperty(G4Material* mat,NCrystal::ProcImpl::ProcP
                             , true//createNewKey=true is required explicitly since G4 11.0
 #endif
                             );
+}
+
+G4double NCG4::ncrystalMeanFreePath( const Manager::ProcAndCache& procandcache,
+                                     const G4Track& trk, const char* origin )
+{
+  assert( procandcache.first != nullptr && procandcache.second != nullptr );
+  auto& ncscat = *procandcache.first;
+  auto& cacheptr = *procandcache.second;
+  double xs(0.0);
+  try {
+    const NC::NeutronEnergy nc_ekin_in{ trk.GetKineticEnergy() / CLHEP::eV };//NCrystal unit is eV
+    G4ThreeVector dir = trk.GetMomentumDirection();
+    if ( ncscat.isOriented() )
+      dir = localDirection( trk, dir );
+    xs = ncscat.crossSection( cacheptr, nc_ekin_in,
+                              NC::NeutronDirection{ dir.x(), dir.y(), dir.z() } ).get() * CLHEP::barn;
+  } catch ( NC::Error::Exception& e ) {
+    Manager::handleError( origin, 102, e );
+  }
+  return xs
+    ? 1.0 / ( trk.GetMaterial()->GetTotNbOfAtomsPerVolume() * xs )
+    : NC::kInfinity;
+}
+
+void NCG4::ncrystalScatter( const Manager::ProcAndCache& procandcache, const G4Track& trk,
+                            const G4Step& step, G4ParticleChange& particleChange,
+                            const char* origin )
+{
+  assert( procandcache.first != nullptr && procandcache.second != nullptr );
+  auto& ncscat = *procandcache.first;
+  auto& cacheptr = *procandcache.second;
+  G4ThreeVector g4outcome_dir;
+  double g4outcome_ekin;
+  try {
+    auto random_engine = G4Random::getTheEngine();
+    nc_assert( random_engine != nullptr );
+    RNG_G4Wrapper rng( random_engine );
+    const NC::NeutronEnergy nc_ekin_in{ trk.GetKineticEnergy() / CLHEP::eV };//NCrystal unit is eV
+    const G4ThreeVector& indir = trk.GetMomentumDirection();
+    if ( !ncscat.isOriented() ) {
+      //Orientation of material does not matter:
+      auto outcome = ncscat.sampleScatter( cacheptr, rng, nc_ekin_in,
+                                           NC::NeutronDirection{ indir.x(), indir.y(), indir.z() } );
+      g4outcome_ekin = outcome.ekin.get() * CLHEP::eV;
+      g4outcome_dir.set( outcome.direction[0], outcome.direction[1], outcome.direction[2] );
+    } else {
+      //Orientation of material matters, need to transform to-and-from the frame
+      //of the volume (touchable):
+      const G4AffineTransform& trf = step.GetPreStepPoint()->GetTouchable()->GetHistory()->GetTopTransform();
+      const G4ThreeVector indir_local = trf.TransformAxis( indir );
+      auto outcome = ncscat.sampleScatter( cacheptr, rng, nc_ekin_in,
+                                           NC::NeutronDirection{ indir_local.x(), indir_local.y(),
+                                                                 indir_local.z() } );
+      g4outcome_ekin = outcome.ekin.get() * CLHEP::eV;
+      g4outcome_dir = trf.Inverse().TransformAxis( G4ThreeVector{ outcome.direction[0],
+                                                                  outcome.direction[1],
+                                                                  outcome.direction[2] } );
+    }
+  } catch ( NC::Error::Exception& e ) {
+    Manager::handleError( origin, 101, e );
+    //Avoid "may be used uninitialised" warnings from compilers that think we
+    //continue here:
+    g4outcome_ekin = 0.0;
+    g4outcome_dir.set( 0.0, 0.0, 0.0 );
+  }
+  particleChange.Clear();
+  particleChange.Initialize( trk );
+  particleChange.ProposeWeight( trk.GetWeight() );
+  particleChange.ProposeMomentumDirection( g4outcome_dir );
+  particleChange.ProposeEnergy( g4outcome_ekin );
 }
 
 void NCG4::Manager::cleanup()
