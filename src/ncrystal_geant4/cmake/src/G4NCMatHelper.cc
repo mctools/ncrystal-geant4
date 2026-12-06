@@ -333,12 +333,19 @@ bool G4NCrystal::hasNCrystalScatterProperty( const G4Material* mat )
 
 void G4NCrystal::addNCrystalScatterProperty( G4Material* mat, const char* cfgstr )
 {
-  Manager::getInstance()->addScatterProperty( mat,
-                                              NC::FactImpl::createScatter(cfgstr) );
+  try {
+    auto scatter = NC::FactImpl::createScatter(cfgstr);
+    //(same lock as createMaterial, which also adds scatter properties):
+    auto& db = objDB();
+    NCRYSTAL_LOCK_GUARD(db.mtx);
+    Manager::getInstance()->addScatterProperty( mat, std::move(scatter) );
+  } catch ( NC::Error::Exception& e ) {
+    Manager::handleError("G4NCrystal::addNCrystalScatterProperty",102,e);
+  }
 }
 
 void G4NCrystal::addNCrystalScatterProperty( G4Material* mat, const G4String& cfgstr )
 {
-  Manager::getInstance()->addScatterProperty( mat,
-                                              NC::FactImpl::createScatter(cfgstr) );
+  //Just delegate to const char * version:
+  addNCrystalScatterProperty(mat,cfgstr.c_str());
 }

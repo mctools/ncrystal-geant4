@@ -280,6 +280,12 @@ CASES = [
                 'rotaxis': '2,-1,1', 'rotdeg': '44.25' },
       'check': lambda n, r: check_scattering( n, r, DIAMOND, True, angles = ( 152, ),
                                               rotation = DIAMOND_ROTATION ) },
+    { 'name': 'addproperty_invalid_cfg',
+      'args': { 'sample': 'G4_Al', 'addproperty': 'nonexisting.ncmat', 'method': 'none',
+                'nevts': '0' },
+      'exitcode_nonzero': True,
+      'output': 'issued by : G4NCrystal::addNCrystalScatterProperty',
+      'output_absent': 'terminate called' },
     { 'name': 'invalid_cfg', 'args': { 'sample': 'nonexisting.ncmat', 'method': 'none', 'nevts': '0' },
       'exitcode_nonzero': True, 'output': 'nonexisting.ncmat' },
 ]
