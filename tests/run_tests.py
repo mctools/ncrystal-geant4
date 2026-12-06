@@ -226,6 +226,13 @@ CASES = [
       'check': lambda n, r: check_scattering( n, r, AL, True ) },
     { 'name': 'scatter_without_ncrystal', 'args': { 'sample': AL, 'method': 'none', 'nevts': '50000' },
       'check': lambda n, r: check_scattering( n, r, AL, False ) },
+    #Non-HP physics lists, with a longer time limit for neutrons than their
+    #default 10 microseconds (which is too short for thermal neutrons):
+    *[ { 'name': f'scatter_{method}_{physlist}',
+         'args': { 'sample': AL, 'method': method, 'nevts': '50000',
+                   'physlist': physlist, 'timelimit': '1' },
+         'check': lambda n, r: check_scattering( n, r, AL, True ) }
+       for physlist in ( 'QGSP_BIC', 'FTFP_BERT' ) for method in ( 'install', 'bias' ) ],
     { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
       'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
                                    'a NIST material has no NCrystal property' ) },

@@ -31,6 +31,10 @@
 //   rotdeg=A        ...by this angle in degrees.
 //   method=M        How NCrystal is used: install, installondemand, bias, or
 //                   none (default: install).
+//   physlist=NAME   Geant4 reference physics list (default: QGSP_BIC_HP).
+//   timelimit=T     Time limit in seconds of the neutron tracking cut of the
+//                   physics list (non-HP physics lists kill neutrons after
+//                   10 microseconds by default).
 //   threads=N       0 for a sequential run manager (default), otherwise a
 //                   multi-threaded run manager with N threads.
 //   nevts=N         Number of events (default: 10000).
@@ -46,6 +50,7 @@
 #include "G4HadronicProcess.hh"
 #include "G4Material.hh"
 #include "G4Neutron.hh"
+#include "G4NeutronTrackingCut.hh"
 #include "G4NistManager.hh"
 #include "G4PVPlacement.hh"
 #include "G4ParticleGun.hh"
@@ -254,7 +259,15 @@ int main( int argc, char** argv )
     rm->SetNumberOfThreads( threads );
   CLHEP::HepRandom::setTheSeed( 123 );
   rm->SetUserInitialization( new Geometry );
-  G4VModularPhysicsList* physics = G4PhysListFactory().GetReferencePhysList( "QGSP_BIC_HP" );
+  G4VModularPhysicsList* physics = G4PhysListFactory().GetReferencePhysList( arg( "physlist", "QGSP_BIC_HP" ) );
+  if ( !arg( "timelimit", "" ).empty() ) {
+    auto cut = dynamic_cast<const G4NeutronTrackingCut*>( physics->GetPhysics( "neutronTrackingCut" ) );
+    if ( !cut ) {
+      G4cerr << "The physics list has no neutron tracking cut" << G4endl;
+      return 1;
+    }
+    const_cast<G4NeutronTrackingCut*>( cut )->SetTimeLimit( std::stod( arg( "timelimit", "" ) ) * s );
+  }
   if ( method == "bias" ) {
     auto biasing = new G4GenericBiasingPhysics;
     biasing->Bias( "neutron" );
