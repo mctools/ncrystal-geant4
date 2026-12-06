@@ -51,3 +51,9 @@ For actual examples using the recipes above, see the `example/` and
 `example_bias` folders next to this README file (or find them online at
 https://github.com/mctools/ncrystal-geant4/tree/HEAD/example and
 https://github.com/mctools/ncrystal-geant4/tree/HEAD/example_bias ).
+
+## Contributing
+
+Questions, bug reports, and contributions are welcome, see
+[CONTRIBUTING.md](CONTRIBUTING.md) and our [code of
+conduct](CODE_OF_CONDUCT.md).
