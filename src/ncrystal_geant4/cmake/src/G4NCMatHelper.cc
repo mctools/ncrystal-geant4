@@ -7,6 +7,7 @@
 #include "G4NistManager.hh"
 #include "G4ios.hh"
 #include <atomic>
+#include <mutex>
 
 namespace NC = NCrystal;
 namespace NCCU = NCrystal::CompositionUtils;
@@ -73,7 +74,6 @@ namespace G4NCrystal {
           return isotope;//was created and still alive
       }
       //Must create:
-      auto name = NC::AtomData::elementZToName(key.first);
       std::stringstream isoname;
       isoname << NC::AtomData::elementZToName(key.first) << key.second;
       auto isotope = new G4Isotope(isoname.str(), key.first, key.second );
@@ -293,15 +293,15 @@ namespace G4NCrystal {
     db.db = G4ObjectProvider();
   }
   void ensureCacheClearFctRegistered() {
-    static bool first = false;
-    if (first)//todo: not MT-safe
-      return;
-    first = true;
-    //Most client code will call this function, this is a good place to detect
-    //mis-paired libNCrystal.so/libG4NCrystal.so:
-    NC::libClashDetect();//Detect broken installation
-    //Register:
-    NC::registerCacheCleanupFunction(clearG4ObjCache);
+    static std::once_flag s_once;
+    std::call_once( s_once, []()
+    {
+      //Most client code will call this function, this is a good place to detect
+      //mis-paired libNCrystal.so/libG4NCrystal.so:
+      NC::libClashDetect();//Detect broken installation
+      //Register:
+      NC::registerCacheCleanupFunction(clearG4ObjCache);
+    } );
   }
 }
 
