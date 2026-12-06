@@ -1,6 +1,6 @@
 [project]
 name = "ncrystal-geant4"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [ "ncrystal>=4.4.6" ]
 requires-python = ">=3.10"
 readme = "README.md"
