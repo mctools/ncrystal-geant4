@@ -91,3 +91,6 @@ jobs:
 
       - name: Run bias example
         run: ./instexample_bias/bin/myapp
+
+      - name: Run tests
+        run: python3 ./src/tests/run_tests.py
