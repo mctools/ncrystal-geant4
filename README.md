@@ -9,9 +9,9 @@ low energy (<5eV) neutrons in those volumes (other particles and physics will
 still be handled by the usual Geant4 physics list).
 
 The current implementation assumes that the user is using one of Geant4's HP
-physics lists, and unfortunately does not yet support multi-threaded Geant4
-simulations (UPDATE June 2025: The example_bias/ shows how to work with
-multi-threaded Geant4!!).
+physics lists. Multi-threaded Geant4 simulations are supported when NCrystal is
+used through the Geant4 biasing framework, as shown in `example_bias/`, while
+`G4NCrystal::install()` only supports sequential simulations.
 
 To use the NCrystal-Geant4 bindings, one must:
 
