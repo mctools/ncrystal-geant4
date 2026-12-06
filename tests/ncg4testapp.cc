@@ -32,6 +32,10 @@
 //   method=M        How NCrystal is used: install, installondemand, bias, or
 //                   none (default: install).
 //   physlist=NAME   Geant4 reference physics list (default: QGSP_BIC_HP).
+//   secondsample=CFG After the run, create a material from this NCrystal
+//                   cfg-string, put it in the sample, and run again (the
+//                   results are then from both runs, and scattered_run1 gives
+//                   the number of scattered neutrons in the first run).
 //   keeptimelimit=1 Keep the time limit for neutrons of the physics list
 //                   (with G4NCrystal::enableNeutronTimeLimitRemoval(false)).
 //   threads=N       0 for a sequential run manager (default), otherwise a
@@ -46,6 +50,7 @@
 #include "G4NCrystal/G4NCrystal.hh"
 #include "G4Box.hh"
 #include "G4GenericBiasingPhysics.hh"
+#include "G4LogicalVolumeStore.hh"
 #include "G4HadronicProcess.hh"
 #include "G4Material.hh"
 #include "G4Neutron.hh"
@@ -278,6 +283,15 @@ int main( int argc, char** argv )
   }
   reportNeutronProcesses();
   rm->BeamOn( nevts );
+  const std::string secondsample = arg( "secondsample", "" );
+  if ( !secondsample.empty() ) {
+    result( "scattered_run1", std::to_string( counts().scattered ) );
+    G4Material* mat = G4NCrystal::createMaterial( secondsample );
+    G4LogicalVolumeStore::GetInstance()->GetVolume( "sample" )->SetMaterial( mat );
+    rm->PhysicsHasBeenModified();
+    rm->GeometryHasBeenModified();
+    rm->BeamOn( nevts );
+  }
   delete rm;
 
   auto& c = counts();

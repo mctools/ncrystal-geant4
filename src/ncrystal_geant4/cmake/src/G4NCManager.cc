@@ -6,6 +6,7 @@
 #include <sstream>
 #include <iomanip>
 #include <cassert>
+#include <algorithm>
 
 namespace NC = NCrystal;
 namespace NCG4 = G4NCrystal;
@@ -48,11 +49,12 @@ NC::CachePtr& NCG4::Manager::getCachePtrForCurrentThreadAndProcess( unsigned sca
  thread_local
 #endif
     std::unique_ptr<std::vector<NCrystal::CachePtr>> cacheptrs;
-  if ( cacheptrs == nullptr ) {
+  if ( cacheptrs == nullptr )
     cacheptrs = std::make_unique<decltype(cacheptrs)::element_type>();
-    cacheptrs->resize( m_scatters.size() );
-  }
-  assert( scatter_idx < cacheptrs->size() );
+  //Grow when needed, since materials can be added after the first use (for
+  //instance between runs):
+  if ( scatter_idx >= cacheptrs->size() )
+    cacheptrs->resize( std::max<std::size_t>( scatter_idx + 1, m_scatters.size() ) );
   return (*cacheptrs)[scatter_idx];
 }
 

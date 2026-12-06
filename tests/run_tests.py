@@ -248,6 +248,13 @@ CASES = [
                                       'the neutrons are killed before they reach the'
                                       f' detector ({r["unscattered"]} unscattered)' ) }
        for method in ( 'install', 'bias' ) ],
+    #A material created after the first run (when NCrystal has already set up
+    #its caches):
+    { 'name': 'material_created_between_runs',
+      'args': { 'sample': AL, 'secondsample': AL2O3, 'method': 'install', 'nevts': '20000' },
+      'check': lambda n, r: check( n, int( r['scattered'] ) > int( r['scattered_run1'] ) > 0,
+                                   'neutrons are scattered in both runs'
+                                   f' ({r["scattered_run1"]} in the first, {r["scattered"]} in total)' ) },
     { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
       'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
                                    'a NIST material has no NCrystal property' ) },
