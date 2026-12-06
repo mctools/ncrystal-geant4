@@ -53,6 +53,7 @@ AL2O3 = 'Al2O3_sg167_Corundum.ncmat'
 DIAMOND = ( 'C_sg227_Diamond.ncmat;mos=2deg;dir1=@crys_hkl:0,0,1@lab:0,0,1;'
             'dir2=@crys_hkl:1,0,0@lab:1,0,0' )
 DIAMOND_ROTATION = ( ( 2.0, -1.0, 1.0 ), 44.25 )
+TIMELIMIT_MESSAGE = 'G4NCrystal :: Removing the time limit of the "nKiller" process for neutrons'
 WAVELENGTH = 4.0 #Angstrom
 
 #Tracks the cases that failed:
@@ -218,6 +219,7 @@ CASES = [
       'output': 'No materials with "NCrystal" property found in active geometry',
       'check': check_not_wrapped },
     { 'name': 'scatter_install', 'args': { 'sample': AL, 'method': 'install', 'nevts': '50000' },
+      'output_absent': TIMELIMIT_MESSAGE, #(the HP physics lists have no time limit)
       'check': lambda n, r: check_scattering( n, r, AL, True ) },
     { 'name': 'scatter_bias', 'args': { 'sample': AL, 'method': 'bias', 'nevts': '50000' },
       'check': lambda n, r: check_scattering( n, r, AL, True ) },
@@ -226,13 +228,26 @@ CASES = [
       'check': lambda n, r: check_scattering( n, r, AL, True ) },
     { 'name': 'scatter_without_ncrystal', 'args': { 'sample': AL, 'method': 'none', 'nevts': '50000' },
       'check': lambda n, r: check_scattering( n, r, AL, False ) },
-    #Non-HP physics lists, with a longer time limit for neutrons than their
-    #default 10 microseconds (which is too short for thermal neutrons):
+    #Non-HP physics lists, which kill neutrons after 10 microseconds (too short
+    #for thermal neutrons), unless NCrystal removes the time limit:
     *[ { 'name': f'scatter_{method}_{physlist}',
-         'args': { 'sample': AL, 'method': method, 'nevts': '50000',
-                   'physlist': physlist, 'timelimit': '1' },
+         'args': { 'sample': AL, 'method': method, 'nevts': '50000', 'physlist': physlist },
+         'output': TIMELIMIT_MESSAGE,
          'check': lambda n, r: check_scattering( n, r, AL, True ) }
        for physlist in ( 'QGSP_BIC', 'FTFP_BERT' ) for method in ( 'install', 'bias' ) ],
+    { 'name': 'scatter_bias_mt_QGSP_BIC',
+      'args': { 'sample': AL, 'method': 'bias', 'nevts': '50000', 'threads': '4',
+                'physlist': 'QGSP_BIC' },
+      'output': TIMELIMIT_MESSAGE,
+      'check': lambda n, r: check_scattering( n, r, AL, True ) },
+    *[ { 'name': f'keep_time_limit_{method}',
+         'args': { 'sample': AL, 'method': method, 'nevts': '2000', 'physlist': 'QGSP_BIC',
+                   'keeptimelimit': '1' },
+         'output_absent': TIMELIMIT_MESSAGE,
+         'check': lambda n, r: check( n, int( r['unscattered'] ) == 0,
+                                      'the neutrons are killed before they reach the'
+                                      f' detector ({r["unscattered"]} unscattered)' ) }
+       for method in ( 'install', 'bias' ) ],
     { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
       'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
                                    'a NIST material has no NCrystal property' ) },
@@ -288,6 +303,9 @@ def run_case( case, app, rundir ):
             return
     if 'output' in case:
         check( name, case['output'] in output, f'output contains: {case["output"]}' )
+    if 'output_absent' in case:
+        check( name, case['output_absent'] not in output,
+               f'output does not contain: {case["output_absent"]}' )
     if 'check' in case:
         case['check']( name, parse_results( output ) )
 

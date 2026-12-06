@@ -321,6 +321,11 @@ ProposeFinalStateBiasingOperation( const G4Track* trk,
   return applies( trk, bpi ) ? fNCrystalFinalStateBiasOp : nullptr;
 }
 
+void NCG4::NCrystalBiasingOperator::StartRun()
+{
+  removeNeutronTimeLimitIfEnabled();
+}
+
 G4VBiasingOperation* NCG4::NCrystalBiasingOperator::
 ProposeNonPhysicsBiasingOperation( const G4Track* ,
                                    const G4BiasingProcessInterface* )

@@ -8,9 +8,12 @@
 #include "G4NistManager.hh"
 #include "G4SystemOfUnits.hh"
 #include "G4HadronElasticProcess.hh"
+#include "G4NeutronKiller.hh"
 #include "G4RegionStore.hh"
 #include "G4Region.hh"
 #include "globals.hh"
+#include <atomic>
+#include <cfloat>
 
 #ifdef G4MULTITHREADED
 #  include "G4MTRunManager.hh"
@@ -20,6 +23,34 @@ namespace G4NCrystal {
   class ProcWrapper;
 
   static ProcWrapper * s_proc = 0;
+  static std::atomic<bool> s_removeNeutronTimeLimit( true );
+  static std::atomic<bool> s_neutronTimeLimitMessagePrinted( false );
+
+  void enableNeutronTimeLimitRemoval( bool flag )
+  {
+    s_removeNeutronTimeLimit = flag;
+  }
+
+  void removeNeutronTimeLimitIfEnabled()
+  {
+    if ( !s_removeNeutronTimeLimit )
+      return;
+    G4ProcessManager* pmanager = G4Neutron::Neutron()->GetProcessManager();
+    if ( !pmanager )
+      return;
+    const G4ProcessVector* pl = pmanager->GetProcessList();
+    for ( std::size_t i = 0; i < pl->size(); ++i ) {
+      auto killer = dynamic_cast<G4NeutronKiller*>( (*pl)[i] );
+      if ( !killer )
+        continue;
+      killer->SetTimeLimit( DBL_MAX );
+      if ( !s_neutronTimeLimitMessagePrinted.exchange( true ) )
+        G4cout << "G4NCrystal :: Removing the time limit of the \"" << killer->GetProcessName()
+               << "\" process for neutrons, since thermal neutrons need much more time. To keep"
+               << " it, call G4NCrystal::enableNeutronTimeLimitRemoval(false) before"
+               << " G4NCrystal::install() or the start of the run." << G4endl;
+    }
+  }
   void doInstall(bool onDemand) {
     if (s_proc)
       return;
@@ -53,6 +84,7 @@ namespace G4NCrystal {
       }
     }
 
+    removeNeutronTimeLimitIfEnabled();
 
 #ifdef G4MULTITHREADED
     if (dynamic_cast<G4MTRunManager*>(G4RunManager::GetRunManager())) {

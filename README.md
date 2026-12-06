@@ -8,9 +8,17 @@ NCrystal cfg-strings, and to let NCrystal take over the scattering physics of
 low energy (<5eV) neutrons in those volumes (other particles and physics will
 still be handled by the usual Geant4 physics list).
 
-The current implementation assumes that the user is using one of Geant4's HP
-physics lists. Multi-threaded Geant4 simulations are supported when NCrystal is
-used through the Geant4 biasing framework, as shown in `example_bias/`, while
+NCrystal works with all of Geant4's reference physics lists. It provides only
+the scattering of neutrons below 5 eV, so most users will still want one of the
+HP physics lists (like QGSP_BIC_HP), which describe the absorption of neutrons
+in detail (also below 5 eV), as well as all their interactions at higher
+energies. Physics lists without HP kill neutrons after 10 microseconds, which is
+too short for thermal neutrons, so when used with such a physics list, NCrystal
+removes this time limit. To keep it, call
+`G4NCrystal::enableNeutronTimeLimitRemoval(false)` before `G4NCrystal::install()`
+(or, when using the Geant4 biasing framework, before `runManager->BeamOn(..)`).
+Multi-threaded Geant4 simulations are supported when NCrystal is used through
+the Geant4 biasing framework, as shown in `example_bias/`, while
 `G4NCrystal::install()` only supports sequential simulations.
 
 To use the NCrystal-Geant4 bindings, one must:

@@ -16,6 +16,11 @@ class G4Material;
 
 namespace G4NCrystal {
 
+  //Removes the time limit of the G4NeutronKiller process of neutrons (unless
+  //disabled with enableNeutronTimeLimitRemoval). Used by install() and the
+  //biasing operator (see G4NCInstall.hh):
+  void removeNeutronTimeLimitIfEnabled();
+
   class Manager {
   public:
 

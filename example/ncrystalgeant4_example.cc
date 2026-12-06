@@ -139,6 +139,13 @@ int main(int,char**) {
   //Initialize g4 run manager:
   runManager->Initialize();
 
+  //Physics lists without HP in their name kill neutrons after 10 microseconds,
+  //which is too short for thermal neutrons, so G4NCrystal::installOnDemand()
+  //removes this time limit when used with such a physics list. If you work with
+  //such a physics list and would like to keep its time limit, enable the
+  //following line (before the call to G4NCrystal::installOnDemand()):
+  //G4NCrystal::enableNeutronTimeLimitRemoval(false);
+
   //Install G4NCrystal:
   G4NCrystal::installOnDemand();
 

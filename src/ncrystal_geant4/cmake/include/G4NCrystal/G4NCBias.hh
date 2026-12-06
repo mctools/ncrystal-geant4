@@ -29,6 +29,9 @@ namespace G4NCrystal {
     G4VBiasingOperation*
     ProposeNonPhysicsBiasingOperation( const G4Track*,
                                        const G4BiasingProcessInterface* ) override;
+    //Removes the time limit of physics lists for neutrons (see
+    //enableNeutronTimeLimitRemoval in G4NCInstall.hh):
+    void StartRun() override;
   private:
     class NCrystalFinalStateBiasOp;
     class NCrystalProcess;

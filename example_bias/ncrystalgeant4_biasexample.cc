@@ -179,6 +179,14 @@ int main( int, char** ) {
   const double neutron_wavelength = 4.0*angstrom;
   runManager->SetUserInitialization( new MyActions( neutron_wavelength ) );
   runManager->Initialize();  // Initialize g4 run manager
+
+  // Physics lists without HP in their name kill neutrons after 10 microseconds,
+  // which is too short for thermal neutrons, so the NCrystal biasing operator
+  // removes this time limit when used with such a physics list. If you work
+  // with such a physics list and would like to keep its time limit, enable the
+  // following line (before the call to runManager->BeamOn(..)):
+  // G4NCrystal::enableNeutronTimeLimitRemoval( false );
+
   runManager->BeamOn( Options::nEvents );  // Perform simulations
   delete runManager;
 

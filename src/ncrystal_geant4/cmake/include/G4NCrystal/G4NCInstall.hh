@@ -23,6 +23,17 @@ namespace G4NCrystal {
 
   void installOnDemand();
 
+  //Physics lists with G4NeutronTrackingCut (physics lists without HP in their
+  //name, like QGSP_BIC and FTFP_BERT) kill neutrons after 10 microseconds,
+  //which is far too short for thermal neutrons. Therefore install(),
+  //installOnDemand(), and NCrystalBiasingOperator remove this time limit when
+  //used with such a physics list (and print a message when they do). To keep
+  //the time limit, call enableNeutronTimeLimitRemoval(false) before install()
+  //or installOnDemand(), or, with NCrystalBiasingOperator, before
+  //runManager->BeamOn(..):
+
+  void enableNeutronTimeLimitRemoval( bool = true );
+
 }
 
 #endif
