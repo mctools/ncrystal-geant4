@@ -8,6 +8,8 @@
 #include "G4ios.hh"
 #include <atomic>
 #include <mutex>
+#include <cmath>
+#include <sstream>
 
 namespace NC = NCrystal;
 namespace NCCU = NCrystal::CompositionUtils;
@@ -345,6 +347,22 @@ void G4NCrystal::addNCrystalScatterProperty( G4Material* mat, const char* cfgstr
 {
   try {
     auto scatter = NC::FactImpl::createScatter(cfgstr);
+    //The cross sections of NCrystal are per atom, so with a different number
+    //density of atoms in the Geant4 material, the scattering rates are scaled
+    //accordingly (most likely a mistake, so warn about it):
+    if ( mat ) {
+      const double nd_ncrystal = NC::FactImpl::createInfo(cfgstr)->getNumberDensity().dbl();//per Aa^3
+      const double nd_geant4 = mat->GetTotNbOfAtomsPerVolume() * ( CLHEP::angstrom * CLHEP::angstrom * CLHEP::angstrom );
+      if ( std::fabs( nd_geant4 - nd_ncrystal ) > 0.01 * nd_ncrystal ) {
+        std::ostringstream ss;
+        ss << "The number density of atoms of the Geant4 material \"" << mat->GetName()
+           << "\" (" << nd_geant4 << " per Aa^3) differs from the one of the NCrystal material \""
+           << cfgstr << "\" (" << nd_ncrystal << " per Aa^3). Since NCrystal cross sections are"
+           << " per atom, the scattering rates follow the density of the Geant4 material.";
+        G4Exception( "G4NCrystal::addNCrystalScatterProperty", "NCDensityMismatch",
+                     JustWarning, ss.str().c_str() );
+      }
+    }
     //(same lock as createMaterial, which also adds scatter properties):
     auto& db = objDB();
     NCRYSTAL_LOCK_GUARD(db.mtx);
