@@ -27,6 +27,8 @@
 //   addproperty=CFG Add the NCrystal scattering of this cfg-string to the (NIST)
 //                   sample material with addNCrystalScatterProperty.
 //   radius=R        Radius of the spherical sample in cm (default: 0.2).
+//   addtonull=1     Call addNCrystalScatterProperty with a null material (an
+//                   error).
 //   rotaxis=X,Y,Z   Rotate the sample about this axis (default: no rotation)...
 //   rotdeg=A        ...by this angle in degrees.
 //   method=M        How NCrystal is used: install, installondemand, bias, or
@@ -147,6 +149,8 @@ namespace {
       const std::string addcfg = arg( "addproperty", "" );
       if ( !addcfg.empty() )
         G4NCrystal::addNCrystalScatterProperty( sample, addcfg );
+      if ( arg( "addtonull", "0" ) == "1" )
+        G4NCrystal::addNCrystalScatterProperty( nullptr, cfg.c_str() );
       reportMaterial( sample );
       auto world = new G4LogicalVolume( new G4Box( "world", 1.1*m, 1.1*m, 1.1*m ),
                                         vacuum, "world" );

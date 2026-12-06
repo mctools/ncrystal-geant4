@@ -286,6 +286,10 @@ CASES = [
       'exitcode_nonzero': True,
       'output': 'issued by : G4NCrystal::addNCrystalScatterProperty',
       'output_absent': 'terminate called' },
+    { 'name': 'addproperty_null_material',
+      'args': { 'sample': AL, 'addtonull': '1', 'method': 'none', 'nevts': '0' },
+      'exitcode_nonzero': True,
+      'output': '*** Fatal Exception ***' },
     { 'name': 'invalid_cfg', 'args': { 'sample': 'nonexisting.ncmat', 'method': 'none', 'nevts': '0' },
       'exitcode_nonzero': True, 'output': 'nonexisting.ncmat' },
 ]

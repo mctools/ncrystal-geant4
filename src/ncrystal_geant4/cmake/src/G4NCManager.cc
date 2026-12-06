@@ -69,20 +69,24 @@ NCrystal::ProcImpl::OptionalProcPtr NCG4::Manager::getScatterPropertyPtr(const G
 
 void NCG4::Manager::addScatterProperty(G4Material* mat,NCrystal::ProcImpl::ProcPtr&&scat)
 {
-  if ( mat == nullptr || scat == nullptr )
-    G4Exception ("NCG4::Manager::addScatterProperty", "NCAddingNull",
-                 JustWarning, "Got nullptr argument.");
+  if ( mat == nullptr || scat == nullptr ) {
+    G4Exception ("G4NCrystal::addScatterProperty", "NCAddingNull",
+                 FatalException, "Got nullptr argument (no material or no NCrystal process).");
+    return;
+  }
 
-  if ( scat->processType() != NC::ProcessType::Scatter )
-    G4Exception ("NCG4::Manager::addScatterProperty", "NCAddNonScatter",
-                 JustWarning, "Can only add scattering process (processType() is not NCrystal::Process::Scatter).");
+  if ( scat->processType() != NC::ProcessType::Scatter ) {
+    G4Exception ("G4NCrystal::addScatterProperty", "NCAddNonScatter",
+                 FatalException, "Can only add scattering process (processType() is not NCrystal::ProcessType::Scatter).");
+    return;
+  }
 
   auto matprop = mat->GetMaterialPropertiesTable();
   if (matprop) {
     if (matprop->ConstPropertyExists(m_key.c_str())) {
       std::stringstream ss;
       ss<<"Setting property on material "<<mat->GetName()<<" more than once overrides previous content!";
-      G4Exception ("NCG4::Manager::addScatterProperty", "NCAddTwice",
+      G4Exception ("G4NCrystal::addScatterProperty", "NCAddTwice",
                    JustWarning, ss.str().c_str());
     }
   } else {
