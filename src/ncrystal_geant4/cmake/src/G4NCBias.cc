@@ -30,7 +30,6 @@ public:
   G4double GetMeanFreePath(const G4Track&, G4double, G4ForceCondition*) override;
   void BuildPhysicsTable(const G4ParticleDefinition&) override;
   G4bool IsApplicable(const G4ParticleDefinition&) override;
-  void ResetNumberOfInteractionLengthLeft() override;
 
   //custom method used by biasing wrapper:
   G4bool passThrough( const G4Track& ) const;
@@ -48,21 +47,11 @@ NCG4::NCrystalBiasingOperator::
 NCrystalProcess::NCrystalProcess( const G4String& processName)
   : G4VDiscreteProcess( processName ), m_mgr( Manager::getInstance() )
 {
-  if ( !m_mgr )
-    G4Exception( "G4NCrystal::Process::GetMeanFreePath", "Error",
-                 FatalException, "Could not get G4NCrystal manager" );
 }
 
 void NCG4::NCrystalBiasingOperator::
 NCrystalProcess::BuildPhysicsTable(const G4ParticleDefinition&)
 {
-}
-
-void NCG4::NCrystalBiasingOperator::
-NCrystalProcess::ResetNumberOfInteractionLengthLeft()
-{
-  //TODO: why do we need this specialisation that does nothing??
-  G4VDiscreteProcess::ResetNumberOfInteractionLengthLeft();
 }
 
 G4bool NCG4::NCrystalBiasingOperator::
@@ -161,8 +150,8 @@ namespace G4NCrystal {
 NCG4::NCrystalBiasingOperator::NCrystalFinalStateBiasOp::
 NCrystalFinalStateBiasOp( const G4String name,
                           NCrystalProcess* ncrystalProcess ) :
-  fNCrystalProcess( ncrystalProcess ),
-  G4VBiasingOperation( name )
+  G4VBiasingOperation( name ),
+  fNCrystalProcess( ncrystalProcess )
 {
 }
 
@@ -183,7 +172,12 @@ NCG4::NCrystalBiasingOperator::NCrystalBiasingOperator()
                                                             fNCrystalProcess );
 }
 
-NCG4::NCrystalBiasingOperator::~NCrystalBiasingOperator() = default;
+NCG4::NCrystalBiasingOperator::~NCrystalBiasingOperator()
+{
+  delete fNCrystalFinalStateBiasOp;
+  delete fCrossSectionBiasOp;
+  delete fNCrystalProcess;
+}
 
 bool NCG4::NCrystalBiasingOperator::applies( const G4Track* trk,
                                              const G4BiasingProcessInterface* bpi ) const
