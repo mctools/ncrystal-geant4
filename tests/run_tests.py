@@ -26,8 +26,8 @@ Builds the test application (ncg4testapp.cc) against the installed
 ncrystal-geant4, and runs each case of CASES in its own directory. The results
 are compared with values from the NCrystal Python module: the properties of
 the materials, and the scattering of the neutrons (the fraction scattered, and
-the fractions scattered near the Bragg angles of aluminium at 118 and 162
-degrees). Run with --help for the options.
+the fractions scattered near Bragg angles), for polycrystalline aluminium and
+for a rotated diamond single crystal. Run with --help for the options.
 """
 
 import argparse
@@ -39,13 +39,21 @@ import sys
 import tempfile
 
 import NCrystal as NC
+import numpy as np
 
 TESTDIR = pathlib.Path( __file__ ).absolute().parent
 REPOROOT = TESTDIR.parent
 AL = 'Al_sg225.ncmat;temp=350K'
 AL2O3 = 'Al2O3_sg167_Corundum.ncmat'
+#A diamond single crystal, rotated so that the beam hits the (111) reflection
+#(scattering angle 152 degrees). With the frame transformations inverted, the
+#cross section would be about 100 times smaller. The crystal is small, since
+#reflected neutrons are in the Bragg condition of the opposite reflection, and
+#can be reflected back into the beam direction on their way out:
+DIAMOND = ( 'C_sg227_Diamond.ncmat;mos=2deg;dir1=@crys_hkl:0,0,1@lab:0,0,1;'
+            'dir2=@crys_hkl:1,0,0@lab:1,0,0' )
+DIAMOND_ROTATION = ( ( 2.0, -1.0, 1.0 ), 44.25 )
 WAVELENGTH = 4.0 #Angstrom
-SAMPLE_DIAMETER_CM = 0.4 #the beam passes through the centre of the sphere
 
 #Tracks the cases that failed:
 failures = []
@@ -61,24 +69,39 @@ def mass_fractions( cfg ):
     tot = sum( m for m, _ in comp )
     return { lbl: m / tot for m, lbl in comp }
 
-def expected_scattering( cfg ):
+def rotation_matrix( axis, degrees ):
+    n = np.asarray( axis, dtype = float )
+    n /= np.linalg.norm( n )
+    k = np.array( [ [ 0, -n[2], n[1] ], [ n[2], 0, -n[0] ], [ -n[1], n[0], 0 ] ] )
+    a = math.radians( degrees )
+    return np.eye( 3 ) + math.sin( a ) * k + ( 1 - math.cos( a ) ) * k @ k
+
+def expected_scattering( cfg, rotation = None, radius_cm = 0.2 ):
     #The fraction of the neutrons scattered once in the sample (multiple
-    #scattering is negligible here), and the fractions of the scattered
-    #neutrons near 118 and 162 degrees, from NCrystal directly:
+    #scattering is negligible here), and the histogram of the scattering angles
+    #(1 degree bins, normalised), from NCrystal directly. The beam goes along
+    #+z, so in the frame of a sample rotated by R, it goes along R^-1 * z:
     info = NC.createInfo( cfg )
     scat = NC.createScatter( cfg )
     absn = NC.createAbsorption( cfg )
     ekin = NC.wl2ekin( WAVELENGTH )
+    beam = np.array( [ 0.0, 0.0, 1.0 ] )
+    if rotation:
+        beam = rotation_matrix( *rotation ).T @ beam
     #Macroscopic cross sections in 1/cm (barn*1/Aa^3 = 1e-24cm^2 * 1e24/cm^3):
-    sig_scat = info.numberdensity * scat.crossSectionIsotropic( ekin )
-    sig_abs = info.numberdensity * absn.crossSectionIsotropic( ekin )
+    sig_scat = info.numberdensity * scat.crossSection( ekin, tuple( beam ) )
+    sig_abs = info.numberdensity * absn.crossSection( ekin, tuple( beam ) )
     sig_tot = sig_scat + sig_abs
-    pinteract = 1.0 - math.exp( -sig_tot * SAMPLE_DIAMETER_CM )
-    _, mu = scat.sampleScatterIsotropic( ekin, repeat = 200000 )
-    theta = [ math.degrees( math.acos( max( -1.0, min( 1.0, m ) ) ) ) for m in mu ]
-    near = lambda a : sum( 1 for t in theta if abs( t - a ) < 1.0 ) / len( theta )
-    return { 'scattered': pinteract * sig_scat / sig_tot,
-             'near118': near( 118.0 ), 'near162': near( 162.0 ) }
+    #(the beam passes through the centre of the spherical sample):
+    pinteract = 1.0 - math.exp( -sig_tot * 2 * radius_cm )
+    _, ( ux, uy, uz ) = scat.sampleScatter( ekin, tuple( beam ), repeat = 200000 )
+    mu = np.clip( ux * beam[0] + uy * beam[1] + uz * beam[2], -1.0, 1.0 )
+    hist, _ = np.histogram( np.degrees( np.arccos( mu ) ), bins = 180, range = ( 0, 180 ) )
+    return { 'scattered': pinteract * sig_scat / sig_tot, 'thetahist': hist / len( mu ) }
+
+def near( hist, angle ):
+    #The fraction of the histogram within one degree of the angle:
+    return sum( hist[ int( angle ) - 1 : int( angle ) + 1 ] )
 
 def check_material( name, res, cfg, temperature ):
     info = NC.createInfo( cfg )
@@ -124,19 +147,22 @@ def check_not_wrapped( name, res ):
     check( name, any( p['name'] == 'hadElastic' and p['active'] for p in procs ),
            'the hadron elastic process of Geant4 is active' )
 
-def check_scattering( name, res, cfg, ncrystal ):
+def check_scattering( name, res, cfg, ncrystal, angles = ( 118, 162 ), rotation = None ):
+    #The scattered fraction, and the fractions of the scattered neutrons near
+    #the given angles (Bragg peaks), compared with NCrystal:
     nevts = int( res['nevts'] )
     nscat = int( res['scattered'] )
-    exp = expected_scattering( cfg )
+    hist = [ int( n ) / max( 1, nscat ) for n in res['thetahist'].split( ',' ) ]
+    exp = expected_scattering( cfg, rotation, float( res.get( 'radius_cm', 0.2 ) ) )
     #Allow for 5 standard deviations, plus 10% of the expected scattered
     #fraction (for absorption on the way out, and multiple scattering):
     frac = nscat / nevts
     tol = 5 * math.sqrt( exp['scattered'] / nevts ) + 0.1 * exp['scattered']
     check( name, abs( frac - exp['scattered'] ) < tol,
            f'scattered fraction {frac:.4f} (expected {exp["scattered"]:.4f} +- {tol:.4f})' )
-    for a in ( '118', '162' ):
-        got = int( res[f'near{a}'] ) / max( 1, nscat )
-        e = exp[f'near{a}']
+    for a in angles:
+        got = near( hist, a )
+        e = near( exp['thetahist'], a )
         tol = 5 * math.sqrt( e * ( 1 - e ) / max( 1, nscat ) ) + 0.03
         if ncrystal:
             check( name, abs( got - e ) < tol,
@@ -146,7 +172,24 @@ def check_scattering( name, res, cfg, ncrystal ):
             check( name, got < 0.5 * e,
                    f'fraction near {a} deg {got:.3f} (no Bragg peak, NCrystal: {e:.3f})' )
 
-def run_cli( name, rundir ):
+def run_passthrough( name, rundir, app ):
+    #Above 5 eV, NCrystal passes everything on to the hadron elastic process of
+    #Geant4, so the results with and without NCrystal agree (statistically,
+    #since the order of the processes differs):
+    args = { 'sample': AL, 'nevts': '20000', 'wl': '0.1168' } #6 eV
+    out = {}
+    for method in ( 'install', 'none' ):
+        r = subprocess.run( [ str( app ) ] + [ f'{k}={v}' for k, v in
+                                               dict( args, method = method ).items() ],
+                            cwd = rundir, capture_output = True, text = True, check = False )
+        check( name, r.returncode == 0, f'method={method} succeeds (exit code {r.returncode})' )
+        out[method] = { k: v for k, v in parse_results( r.stdout ).items()
+                        if k in ( 'scattered', 'unscattered', 'thetahist' ) }
+    a, b = ( int( out[m].get( 'scattered', -1 ) ) for m in ( 'install', 'none' ) )
+    check( name, a > 0 and b > 0 and abs( a - b ) < 5 * math.sqrt( a + b ),
+           f'at 6 eV, the same scattering with and without NCrystal ({a} vs. {b} scattered)' )
+
+def run_cli( name, rundir, app ):
     def cli( *args ):
         return subprocess.run( [ 'ncrystal-geant4', *args ], capture_output = True,
                                text = True, check = True ).stdout.strip()
@@ -183,6 +226,25 @@ CASES = [
       'check': lambda n, r: check_scattering( n, r, AL, True ) },
     { 'name': 'scatter_without_ncrystal', 'args': { 'sample': AL, 'method': 'none', 'nevts': '50000' },
       'check': lambda n, r: check_scattering( n, r, AL, False ) },
+    { 'name': 'material_nist', 'args': { 'sample': 'G4_Al', 'method': 'none', 'nevts': '0' },
+      'check': lambda n, r: check( n, r['material_ncrystal_property'] == '0',
+                                   'a NIST material has no NCrystal property' ) },
+    { 'name': 'addproperty', 'args': { 'sample': 'G4_Al', 'addproperty': AL,
+                                       'method': 'install', 'nevts': '50000' },
+      'check': lambda n, r: ( check( n, r['material_ncrystal_property'] == '1',
+                                     'addNCrystalScatterProperty adds the NCrystal property' ),
+                              check_scattering( n, r, AL, True ) ) },
+    { 'name': 'passthrough_above_5eV', 'run': run_passthrough },
+    { 'name': 'single_crystal_install',
+      'args': { 'sample': DIAMOND, 'method': 'install', 'nevts': '50000', 'radius': '0.02',
+                'rotaxis': '2,-1,1', 'rotdeg': '44.25' },
+      'check': lambda n, r: check_scattering( n, r, DIAMOND, True, angles = ( 152, ),
+                                              rotation = DIAMOND_ROTATION ) },
+    { 'name': 'single_crystal_bias',
+      'args': { 'sample': DIAMOND, 'method': 'bias', 'nevts': '50000', 'radius': '0.02',
+                'rotaxis': '2,-1,1', 'rotdeg': '44.25' },
+      'check': lambda n, r: check_scattering( n, r, DIAMOND, True, angles = ( 152, ),
+                                              rotation = DIAMOND_ROTATION ) },
     { 'name': 'invalid_cfg', 'args': { 'sample': 'nonexisting.ncmat', 'method': 'none', 'nevts': '0' },
       'exitcode_nonzero': True, 'output': 'nonexisting.ncmat' },
 ]
@@ -202,7 +264,7 @@ def run_case( case, app, rundir ):
     name = case['name']
     print( f'==> {name}' )
     if 'run' in case:
-        case['run']( name, rundir )
+        case['run']( name, rundir, app )
         return
     cmd = [ str( app ) ] + [ f'{k}={v}' for k, v in case['args'].items() ]
     print( f'    {shlex.join( cmd )}' )

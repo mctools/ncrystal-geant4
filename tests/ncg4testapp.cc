@@ -24,6 +24,11 @@
 //
 //   sample=CFG      NCrystal cfg-string of the sample material, or the name of
 //                   a Geant4 NIST material (G4_...).
+//   addproperty=CFG Add the NCrystal scattering of this cfg-string to the (NIST)
+//                   sample material with addNCrystalScatterProperty.
+//   radius=R        Radius of the spherical sample in cm (default: 0.2).
+//   rotaxis=X,Y,Z   Rotate the sample about this axis (default: no rotation)...
+//   rotdeg=A        ...by this angle in degrees.
 //   method=M        How NCrystal is used: install, installondemand, bias, or
 //                   none (default: install).
 //   threads=N       0 for a sequential run manager (default), otherwise a
@@ -31,7 +36,9 @@
 //   nevts=N         Number of events (default: 10000).
 //   wl=W            Neutron wavelength in Angstrom (default: 4.0).
 //
-// Results are printed in lines starting with "NCG4TEST".
+// Results are printed in lines starting with "NCG4TEST", including a histogram
+// of the scattering angles of the neutrons reaching the detector (1 degree
+// bins from 0 to 180 degrees).
 
 #include "G4NCrystal/G4NCrystal.hh"
 #include "G4Box.hh"
@@ -44,6 +51,8 @@
 #include "G4ParticleGun.hh"
 #include "G4PhysListFactory.hh"
 #include "G4PhysListUtil.hh"
+#include "G4RotationMatrix.hh"
+#include "G4Transform3D.hh"
 #include "G4ProcessManager.hh"
 #include "G4RunManagerFactory.hh"
 #include "G4SDManager.hh"
@@ -56,7 +65,10 @@
 #include "G4ios.hh"
 #include <cmath>
 #include <cstdlib>
+#include <algorithm>
+#include <array>
 #include <map>
+#include <sstream>
 #include <mutex>
 #include <string>
 #include <typeinfo>
@@ -80,8 +92,7 @@ namespace {
     std::mutex mtx;
     unsigned long scattered = 0;
     unsigned long unscattered = 0;
-    unsigned long near118 = 0;
-    unsigned long near162 = 0;
+    std::array<unsigned long,180> thetahist = {};
   };
 
   Counts& counts()
@@ -109,10 +120,7 @@ namespace {
       } else {
         ++c.scattered;
         const double theta = std::atan2( r, pos.z() ) / deg;
-        if ( std::fabs( theta - 118.0 ) < 1.0 )
-          ++c.near118;
-        if ( std::fabs( theta - 162.0 ) < 1.0 )
-          ++c.near162;
+        ++c.thetahist[ std::min<std::size_t>( 179, static_cast<std::size_t>( theta ) ) ];
       }
       return true;
     }
@@ -128,6 +136,9 @@ namespace {
       G4Material* sample = ( cfg.rfind( "G4_", 0 ) == 0
                              ? nist->FindOrBuildMaterial( cfg, true )
                              : G4NCrystal::createMaterial( cfg ) );
+      const std::string addcfg = arg( "addproperty", "" );
+      if ( !addcfg.empty() )
+        G4NCrystal::addNCrystalScatterProperty( sample, addcfg );
       reportMaterial( sample );
       auto world = new G4LogicalVolume( new G4Box( "world", 1.1*m, 1.1*m, 1.1*m ),
                                         vacuum, "world" );
@@ -138,9 +149,21 @@ namespace {
       auto inner = new G4LogicalVolume( new G4Sphere( "inner", 0, 100.0*cm, 0, CLHEP::twopi, 0, CLHEP::pi ),
                                         vacuum, "inner" );
       new G4PVPlacement( nullptr, {}, inner, "inner", det, false, 0 );
-      m_sample = new G4LogicalVolume( new G4Sphere( "sample", 0, 0.2*cm, 0, CLHEP::twopi, 0, CLHEP::pi ),
+      m_sample = new G4LogicalVolume( new G4Sphere( "sample", 0, std::stod( arg( "radius", "0.2" ) )*cm, 0, CLHEP::twopi, 0, CLHEP::pi ),
                                       sample, "sample" );
-      new G4PVPlacement( nullptr, {}, m_sample, "sample", inner, false, 0 );
+      //The sample, possibly rotated (local = R^-1 * global):
+      G4RotationMatrix rot;
+      const std::string axis = arg( "rotaxis", "" );
+      if ( !axis.empty() ) {
+        std::istringstream ss( axis );
+        double v[3];
+        char sep;
+        ss >> v[0] >> sep >> v[1] >> sep >> v[2];
+        rot = G4RotationMatrix( G4ThreeVector( v[0], v[1], v[2] ).unit(),
+                                std::stod( arg( "rotdeg", "0" ) ) * deg );
+      }
+      new G4PVPlacement( G4Transform3D( rot, G4ThreeVector() ), m_sample, "sample",
+                         inner, false, 0 );
       return world_phys;
     }
 
@@ -254,9 +277,12 @@ int main( int argc, char** argv )
 
   auto& c = counts();
   result( "nevts", std::to_string( nevts ) );
+  result( "radius_cm", arg( "radius", "0.2" ) );
   result( "scattered", std::to_string( c.scattered ) );
   result( "unscattered", std::to_string( c.unscattered ) );
-  result( "near118", std::to_string( c.near118 ) );
-  result( "near162", std::to_string( c.near162 ) );
+  std::string hist;
+  for ( auto n : c.thetahist )
+    hist += ( hist.empty() ? "" : "," ) + std::to_string( n );
+  result( "thetahist", hist );
   return 0;
 }
